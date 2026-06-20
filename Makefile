@@ -5,7 +5,7 @@ INSTALL_DIR := $(HOME)/.concord/plugins/okta/$(VERSION)
 .PHONY: build install clean
 
 build:
-	go build -o $(BIN) .
+	go build -o $(BIN) ./cmd/concord-plugin-okta
 
 install: build
 	mkdir -p $(INSTALL_DIR)

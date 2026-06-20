@@ -1,4 +1,5 @@
-package main
+// Package okta implements the Concord Okta collector for protocol v1.
+package okta
 
 import (
 	"context"
@@ -16,7 +17,7 @@ import (
 
 var errMissingCreds = errors.New("OKTA_ORG_URL and OKTA_API_TOKEN are required")
 
-func (c *collector) Capabilities() plugin.Capabilities {
+func (c *Collector) Capabilities() plugin.Capabilities {
 	return plugin.Capabilities{
 		Source:         "okta",
 		Version:        "v0.1.0",
@@ -27,21 +28,23 @@ func (c *collector) Capabilities() plugin.Capabilities {
 	}
 }
 
-type collector struct {
+// Collector answers Okta user and MFA factor evidence types.
+type Collector struct {
 	orgURL string
 	token  string
 	client *http.Client
 }
 
-func newCollector(orgURL, token string) *collector {
-	return &collector{
+// New returns an Okta collector configured with the given org URL and API token.
+func New(orgURL, token string) *Collector {
+	return &Collector{
 		orgURL: strings.TrimRight(orgURL, "/"),
 		token:  token,
 		client: &http.Client{Timeout: 60 * time.Second},
 	}
 }
 
-func (c *collector) Probe(ctx context.Context) (string, error) {
+func (c *Collector) Probe(ctx context.Context) (string, error) {
 	if c.orgURL == "" || c.token == "" {
 		return "", errMissingCreds
 	}
@@ -53,7 +56,7 @@ func (c *collector) Probe(ctx context.Context) (string, error) {
 	return "org reachable at " + c.orgURL, nil
 }
 
-func (c *collector) Collect(ctx context.Context, ref plugin.EvidenceRef) (any, error) {
+func (c *Collector) Collect(ctx context.Context, ref plugin.EvidenceRef) (any, error) {
 	if c.orgURL == "" || c.token == "" {
 		return nil, errMissingCreds
 	}
@@ -76,7 +79,7 @@ var weakFactorTypes = map[string]bool{
 	"security_question": true,
 }
 
-func (c *collector) collectUsers(ref plugin.EvidenceRef, filter string) (any, error) {
+func (c *Collector) collectUsers(ref plugin.EvidenceRef, filter string) (any, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
 
@@ -110,7 +113,7 @@ func (c *collector) collectUsers(ref plugin.EvidenceRef, filter string) (any, er
 	}, nil
 }
 
-func (c *collector) listUsers(ctx context.Context, filter string) ([]oktaUser, error) {
+func (c *Collector) listUsers(ctx context.Context, filter string) ([]oktaUser, error) {
 	path := "/api/v1/users?limit=200&filter=" + url.QueryEscape(filter)
 	raw, err := c.get(ctx, path)
 	if err != nil {
@@ -123,7 +126,7 @@ func (c *collector) listUsers(ctx context.Context, filter string) ([]oktaUser, e
 	return users, nil
 }
 
-func (c *collector) listFactors(ctx context.Context, userID string) ([]oktaFactor, error) {
+func (c *Collector) listFactors(ctx context.Context, userID string) ([]oktaFactor, error) {
 	raw, err := c.get(ctx, "/api/v1/users/"+userID+"/factors")
 	if err != nil {
 		return nil, err
@@ -135,7 +138,7 @@ func (c *collector) listFactors(ctx context.Context, userID string) ([]oktaFacto
 	return factors, nil
 }
 
-func (c *collector) get(ctx context.Context, path string) ([]byte, error) {
+func (c *Collector) get(ctx context.Context, path string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.orgURL+path, nil)
 	if err != nil {
 		return nil, err
@@ -183,7 +186,6 @@ func hasStrongMFA(factors []map[string]any) bool {
 	}
 	return false
 }
-
 
 type oktaUser struct {
 	ID      string      `json:"id"`
