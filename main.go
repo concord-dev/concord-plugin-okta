@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	plugin "github.com/concord-dev/concord/pkg/plugin"
+	plugin "github.com/concord-dev/concord-plugin-sdk/plugin"
 )
 
 func main() {
