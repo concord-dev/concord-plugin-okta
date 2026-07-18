@@ -21,7 +21,7 @@ func (c *Collector) Capabilities() plugin.Capabilities {
 	return plugin.Capabilities{
 		Source:         "okta",
 		Version:        "v0.1.0",
-		SupportedTypes: []string{"users_mfa", "users_offboarding"},
+		SupportedTypes: []string{"users_mfa", "users_offboarding", "terminated_users", "device_inventory"},
 		RequiredEnv:    []string{"OKTA_ORG_URL", "OKTA_API_TOKEN"},
 		Permissions:    plugin.Permissions{Network: []string{"*.okta.com"}, Filesystem: "none"},
 		DocsURL:        "https://github.com/concord-dev/concord-plugin-okta",
@@ -65,6 +65,10 @@ func (c *Collector) Collect(ctx context.Context, ref plugin.EvidenceRef) (any, e
 		return c.collectUsers(ref, `status eq "ACTIVE"`)
 	case "users_offboarding":
 		return c.collectUsers(ref, `status eq "SUSPENDED" or status eq "DEPROVISIONED"`)
+	case "terminated_users":
+		return c.collectTerminatedUsers(ref)
+	case "device_inventory":
+		return c.collectDeviceInventory(ref)
 	case "":
 		return nil, fmt.Errorf("okta collector requires evidence type")
 	default:
@@ -188,9 +192,10 @@ func hasStrongMFA(factors []map[string]any) bool {
 }
 
 type oktaUser struct {
-	ID      string      `json:"id"`
-	Status  string      `json:"status"`
-	Profile oktaProfile `json:"profile"`
+	ID            string      `json:"id"`
+	Status        string      `json:"status"`
+	StatusChanged string      `json:"statusChanged"`
+	Profile       oktaProfile `json:"profile"`
 }
 
 type oktaProfile struct {
